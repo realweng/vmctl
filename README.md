@@ -24,6 +24,7 @@ Features:
 
 - **Power ops** — `start` (headless or `--gui`), `stop` (`soft`/`hard`), `suspend`, `reset`, `status`, guest `ip`
 - **Guest operations** — `exec` runs a bash command inside the guest and returns its output/exit code; `netcheck` diagnoses guest connectivity end-to-end (adapter type vs VMnet subnet match, DHCP/NAT service state, gateway/internet/DNS from inside the guest) and `--fix-dhcp` switches stale static IPs back to DHCP
+- **Screenshots** — `screenshot` saves the VM console to PNG via vmrun (greeter, lock screen, desktop); in-guest X capture and VMware VNC input are covered in `reference/`
 - **Snapshots** — create / list (`--tree`) / revert / delete (`--children`)
 - **Smart VM discovery** — reads VMware's `inventory.vmls`, matches by display name, vmx basename, or full path (any path style)
 - **Robust vmrun detection** — env var → cache (`~/.config/vmctl/paths`) → `PATH` → common install locations on every drive → Windows registry; cached after first success
@@ -67,6 +68,8 @@ vmctl.sh stop <vm> [soft|hard]               # default: soft (graceful, needs VM
 vmctl.sh suspend <vm> [soft|hard]
 vmctl.sh reset <vm> [soft|hard]
 vmctl.sh ip <vm> [--wait]
+vmctl.sh screenshot <vm> <out.png> [-u user] [-p pass]
+                                             # save the VM console as PNG (vmrun captureScreen)
 vmctl.sh exec <vm> [-u user] [-p pass] -- <shell command...>
                                              # run a bash command inside the guest (Linux guests)
 vmctl.sh netcheck <vm> [-u user] [-p pass] [--fix-dhcp]
@@ -87,6 +90,7 @@ vmctl.sh upgrade [--force]                   # update this skill from GitHub
 | `VMCTL_VMRUN` | Full path to `vmrun`/`vmrun.exe` when auto-detection can't find it |
 | `VMCTL_INVENTORY` | Full path to `inventory.vmls` when the default location isn't found |
 | `VMCTL_GUEST_USER` / `VMCTL_GUEST_PASS` | Default guest OS credentials for `exec`/`netcheck` (instead of `-u`/`-p` flags) |
+| `VMCTL_VM_PASS` | Password of an encrypted VM, used by `screenshot` (passed to vmrun as `-vp`) |
 
 ## How it works
 
@@ -100,6 +104,8 @@ vmctl.sh upgrade [--force]                   # update this skill from GitHub
 - **`vmrun not found`** — run `vmctl.sh doctor`; if it still fails, set `VMCTL_VMRUN=/path/to/vmrun(.exe)`.
 - **`soft` stop fails / no guest IP** — guest lacks VMware Tools; use `hard`, install `open-vm-tools` (Linux) or VMware Tools (Windows).
 - **Guest has no network** — run `vmctl.sh netcheck <vm> -u <user> -p <pass>`. The most common cause it catches: the guest holds a static IP from an old NAT/host-only subnet (e.g. after a VMware upgrade or "Restore Default" changed the VMnet subnets), so it can't reach the NAT gateway. `--fix-dhcp` switches the guest NIC back to DHCP in one step, and the host-side check compares the guest IP against the VMnet subnet read from VMware's config (plus DHCP/NAT service state on Windows).
+- **Black screenshot** — `vmctl screenshot` can return a black frame on some Linux guests. Capture with in-guest `xwd` and convert with `scripts/xwd2png.py` (see `reference/screenshots-and-input.md`).
+- **`vmrun not found` on a machine without VMware** — expected when the VMs live on another host. Run vmctl on that host, or drive vmrun remotely (see `reference/remote-windows-host.md`).
 - **WSL: interop disabled** — ensure `/etc/wsl.conf` doesn't disable it (`[interop] enabled=true`, the default), then `wsl --shutdown` and retry.
 
 ## License

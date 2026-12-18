@@ -24,6 +24,7 @@ vmctl netcheck kali -u me -p pass --fix-dhcp   # 诊断并修复客户机网络
 
 - **电源操作** —— `start`（后台或 `--gui`）、`stop`（`soft`/`hard`）、`suspend`、`reset`、`status`、客户机 `ip`
 - **客户机操作** —— `exec` 在客户机内执行 bash 命令并返回输出与退出码；`netcheck` 端到端诊断客户机网络（网卡类型与 VMnet 网段是否匹配、DHCP/NAT 服务状态、客户机内网关/外网/DNS 连通性），`--fix-dhcp` 可把过期的静态 IP 一键切回 DHCP
+- **截图** —— `screenshot` 通过 vmrun 把虚拟机控制台（登录界面、锁屏、桌面）保存为 PNG；客户机内 X 截图与 VMware VNC 输入见 `reference/`
 - **快照管理** —— 创建 / 列表（`--tree`）/ 恢复 / 删除（`--children`）
 - **智能虚拟机发现** —— 读取 VMware 的 `inventory.vmls`，按显示名、vmx 文件名或完整路径匹配（任意路径风格）
 - **健壮的 vmrun 探测** —— 环境变量 → 缓存（`~/.config/vmctl/paths`）→ `PATH` → 各盘符常见安装位置 → Windows 注册表；首次成功后缓存
@@ -67,6 +68,8 @@ vmctl.sh stop <vm> [soft|hard]               # 默认 soft（优雅关机，需 
 vmctl.sh suspend <vm> [soft|hard]
 vmctl.sh reset <vm> [soft|hard]
 vmctl.sh ip <vm> [--wait]
+vmctl.sh screenshot <vm> <out.png> [-u user] [-p pass]
+                                             # 把虚拟机控制台保存为 PNG（vmrun captureScreen）
 vmctl.sh exec <vm> [-u user] [-p pass] -- <shell 命令...>
                                              # 在客户机内执行 bash 命令（Linux 客户机）
 vmctl.sh netcheck <vm> [-u user] [-p pass] [--fix-dhcp]
@@ -87,6 +90,7 @@ vmctl.sh upgrade [--force]                   # 从 GitHub 升级本技能
 | `VMCTL_VMRUN` | 自动探测失败时，手动指定 `vmrun`/`vmrun.exe` 完整路径 |
 | `VMCTL_INVENTORY` | 默认位置找不到 `inventory.vmls` 时手动指定 |
 | `VMCTL_GUEST_USER` / `VMCTL_GUEST_PASS` | `exec`/`netcheck` 的默认客户机账号密码（免每次加 `-u`/`-p`） |
+| `VMCTL_VM_PASS` | 加密虚拟机的口令，`screenshot` 使用（以 `-vp` 传给 vmrun） |
 
 ## 工作原理
 
@@ -100,6 +104,8 @@ vmctl.sh upgrade [--force]                   # 从 GitHub 升级本技能
 - **`vmrun not found`** —— 运行 `vmctl.sh doctor`；仍失败则设置 `VMCTL_VMRUN=/path/to/vmrun(.exe)`。
 - **`soft` 关机失败 / 拿不到 IP** —— 客户机未装 VMware Tools；用 `hard`，或在客户机内安装 `open-vm-tools`（Linux）/ VMware Tools（Windows）。
 - **客户机没网络** —— 运行 `vmctl.sh netcheck <vm> -u <用户> -p <密码>`。最常见的病因：客户机里配着旧 NAT/仅主机网段的静态 IP（比如 VMware 升级或虚拟网络编辑器"恢复默认"后 VMnet 网段变了），导致够不到 NAT 网关。`--fix-dhcp` 可一键把客户机网卡切回 DHCP；宿主机侧会对比客户机 IP 与 VMware 配置中的 VMnet 网段，并检查 Windows 的 DHCP/NAT 服务状态。
+- **截图全黑** —— `vmctl screenshot` 在部分 Linux 客户机上会返回黑屏。改用客户机内 `xwd` 截取，再用 `scripts/xwd2png.py` 转换（见 `reference/screenshots-and-input.md`）。
+- **没有 VMware 的机器上 `vmrun not found`** —— 虚拟机位于其他宿主机时属预期。在该宿主机上运行 vmctl，或远程驱动 vmrun（见 `reference/remote-windows-host.md`）。
 - **WSL：interop 被禁用** —— 检查 `/etc/wsl.conf` 未禁用（`[interop] enabled=true` 为默认），然后 `wsl --shutdown` 后重试。
 
 ## 许可证

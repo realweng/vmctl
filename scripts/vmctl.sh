@@ -372,6 +372,33 @@ cmd_ip() {
     || die "could not get guest IP (VMware Tools installed and guest fully booted?)"
 }
 
+cmd_screenshot() { # vmctl screenshot <vm> <out.png> [-u user] [-p pass]
+  local vm="" out="" gu="" gp="" c dir abs
+  local -a pre
+  while [ $# -gt 0 ]; do
+    c="$1"
+    case "$c" in
+      -u|--user) [ $# -ge 2 ] || die_usage "missing value after $c"; gu="$2"; shift 2 ;;
+      -p|--pass) [ $# -ge 2 ] || die_usage "missing value after $c"; gp="$2"; shift 2 ;;
+      -*)        die_usage "screenshot: unknown option '$c'" ;;
+      *)         if [ -z "$vm" ]; then vm="$c"; elif [ -z "$out" ]; then out="$c"; else die_usage "usage: vmctl.sh screenshot <vm> <out.png> [-u user] [-p pass]"; fi; shift ;;
+    esac
+  done
+  [ -n "$vm" ] && [ -n "$out" ] || die_usage "usage: vmctl.sh screenshot <vm> <out.png> [-u user] [-p pass]"
+  gu="${gu:-${VMCTL_GUEST_USER:-}}"; gp="${gp:-${VMCTL_GUEST_PASS:-}}"
+  pre=()
+  [ -z "${VMCTL_VM_PASS:-}" ] || pre+=(-vp "$VMCTL_VM_PASS")
+  if [ -n "$gu" ]; then [ -n "$gp" ] || die_usage "guest password required with -u (or VMCTL_GUEST_PASS)"; pre+=(-gu "$gu" -gp "$gp"); fi
+  load_env; resolve_vm "$vm"
+  is_running "$RESOLVED_PATH" || die "$RESOLVED_NAME is not running"
+  dir="$(cd "$(dirname "$out")" 2>/dev/null && pwd)" || die "output directory does not exist: $(dirname "$out")"
+  abs="$dir/$(basename "$out")"
+  MSYS_NO_PATHCONV=1 "$VMRUN" ${pre[@]+"${pre[@]}"} captureScreen "$RESOLVED_PATH" "$(to_win_path "$abs")" </dev/null \
+    || die "captureScreen failed (guest may need -u/-p; encrypted VMs need VMCTL_VM_PASS)"
+  [ -s "$abs" ] || die "captureScreen reported success but wrote no file: $abs"
+  info "$RESOLVED_NAME: screenshot saved to $abs ($(wc -c < "$abs" | tr -d ' ') bytes)"
+}
+
 # ---------- guest operations (need VMware Tools + guest credentials) ----------
 # Connectivity probe executed inside the guest (no root needed). Prints one
 # status line per check and exits 0 iff at least one public IP answers ping.
@@ -683,6 +710,8 @@ usage: vmctl.sh doctor
        vmctl.sh suspend   <vm> [soft|hard]
        vmctl.sh reset     <vm> [soft|hard]
        vmctl.sh ip        <vm> [--wait]
+       vmctl.sh screenshot <vm> <out.png> [-u user] [-p pass]
+                                                          save the VM console as PNG (vmrun captureScreen)
        vmctl.sh exec      <vm> [-u user] [-p pass] -- <shell command...>
                                                           run a bash command inside the guest (Linux guests, needs VMware Tools)
        vmctl.sh netcheck  <vm> [-u user] [-p pass] [--fix-dhcp]
@@ -698,7 +727,8 @@ usage: vmctl.sh doctor
 
 env:  VMCTL_VMRUN      override vmrun path
       VMCTL_INVENTORY  override inventory.vmls path
-      VMCTL_GUEST_USER / VMCTL_GUEST_PASS   default guest credentials for exec/netcheck
+      VMCTL_GUEST_USER / VMCTL_GUEST_PASS   default guest credentials for exec/netcheck/screenshot
+      VMCTL_VM_PASS                         password of an encrypted VM (screenshot)
 EOF
 }
 
@@ -726,6 +756,9 @@ main() {
       case $# in 1|2) ;; *) die_usage "usage: vmctl.sh ip <vm> [--wait]";; esac
       [ $# -eq 2 ] && [ "$2" != "--wait" ] && die_usage "ip: unknown option '$2' (only --wait)"
       cmd_ip "$@" ;;
+    screenshot)
+      [ $# -ge 2 ] || die_usage "usage: vmctl.sh screenshot <vm> <out.png> [-u user] [-p pass]"
+      cmd_screenshot "$@" ;;
     exec)
       [ $# -ge 1 ] || die_usage "usage: vmctl.sh exec <vm> [-u user] [-p pass] -- <shell command...>"
       cmd_exec "$@" ;;
