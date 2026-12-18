@@ -388,7 +388,7 @@ cmd_screenshot() { # vmctl screenshot <vm> <out.png> [-u user] [-p pass]
   gu="${gu:-${VMCTL_GUEST_USER:-}}"; gp="${gp:-${VMCTL_GUEST_PASS:-}}"
   pre=()
   [ -z "${VMCTL_VM_PASS:-}" ] || pre+=(-vp "$VMCTL_VM_PASS")
-  if [ -n "$gu" ]; then [ -n "$gp" ] || die_usage "guest password required with -u (or VMCTL_GUEST_PASS)"; pre+=(-gu "$gu" -gp "$gp"); fi
+  if [ -n "$gu" ]; then [ -n "$gp" ] || die_usage "guest password required with -u (or VMCTL_GUEST_PASS)"; pre+=(-gu "$gu" -gp "$gp"); elif [ -n "$gp" ]; then die_usage "guest user required with -p (or VMCTL_GUEST_USER)"; fi
   load_env; resolve_vm "$vm"
   is_running "$RESOLVED_PATH" || die "$RESOLVED_NAME is not running"
   dir="$(cd "$(dirname "$out")" 2>/dev/null && pwd)" || die "output directory does not exist: $(dirname "$out")"
